@@ -18,7 +18,7 @@ scene.background=new THREE.Color(0x91b8cf);scene.fog=new THREE.Fog(0x91b8cf,100,
 const highwayParts=[];
 function addHighway(){const ground=new THREE.Mesh(new THREE.PlaneGeometry(900,5000),mat(0x526b4c));ground.rotation.x=-Math.PI/2;ground.position.y=-.16;scene.add(ground);highwayParts.push(ground);const road=new THREE.Mesh(new THREE.PlaneGeometry(19,5000),roadMat);road.rotation.x=-Math.PI/2;road.position.y=-.04;road.receiveShadow=true;scene.add(road);highwayParts.push(road);for(const x of [-9.45,9.45]){const rail=new THREE.Mesh(new THREE.BoxGeometry(.22,1.05,5000),mat(0x899398,.45,.55));rail.position.set(x,.52,0);rail.castShadow=true;scene.add(rail);highwayParts.push(rail);}for(const x of [-4.75,0,4.75])for(let z=-2450;z<2500;z+=24){const dash=new THREE.Mesh(new THREE.BoxGeometry(.13,.025,11),lineMat);dash.position.set(x,.015,z);scene.add(dash);highwayParts.push(dash);}}
 addHighway();
-const wheelMat=const wheelMat=mat(0x101317,.95),chrome=mat(0xb7c3c8,.28,.8),seatMat=mat(0x20242a),bikeColors={activa:0xe8e9e6,splendor:0xd7ad23,pulsar:0xd83d31,bullet:0x263e57};
+const wheelMat=mat(0x101317,.95),chrome=mat(0xb7c3c8,.28,.8),seatMat=mat(0x20242a),bikeColors={activa:0xe8e9e6,splendor:0xd7ad23,pulsar:0xd83d31,bullet:0x263e57};
 const bikeInfo={activa:{cost:0,speed:145,accel:64,handling:82},splendor:{cost:350,speed:165,accel:72,handling:78},pulsar:{cost:900,speed:205,accel:88,handling:75},bullet:{cost:1500,speed:180,accel:68,handling:58}};
 const garage=JSON.parse(localStorage.getItem('desiRideGarage')||'{}');garage.points=garage.points||0;garage.owned=garage.owned||['activa'];garage.upgrades=garage.upgrades||{};garage.paints=garage.paints||{};let player=null,selected='activa',steer=0,throttle=0,reverse=false,running=false,braking=false,distance=0,best=Number(localStorage.getItem('desiRide3DBest')||0),last=0,worldSpeed=0,heading=0,runPoints=0;
 function saveGarage(){localStorage.setItem('desiRideGarage',JSON.stringify(garage));}
@@ -114,7 +114,7 @@ const colors=[0xb84435,0xe2e4e1,0x356b91,0xd2a33c,0x252b31,0x4d7658];
 let traffic=[];
 function buildTraffic(){traffic.forEach(t=>scene.remove(t.mesh));traffic=[];for(let i=0;i<34;i++){const lane=[-6.9,-2.3,2.3,6.9][Math.floor(Math.random()*4)];const mesh=makeCar(colors[Math.floor(Math.random()*colors.length)]);mesh.position.set(lane,0,-35-Math.random()*520);mesh.rotation.y=Math.PI;const speed=48+Math.random()*55;scene.add(mesh);traffic.push({mesh,speed,lane,hit:false,nearPaid:false});}}
 function updateTraffic(dt){for(const t of traffic){t.mesh.position.z+=(t.speed-worldSpeed)*dt/3.6;if(t.mesh.position.z>player.position.z+45){t.mesh.position.z=player.position.z-420-Math.random()*180;t.mesh.position.x=[-6.9,-2.3,2.3,6.9][Math.floor(Math.random()*4)];t.hit=false;}const dx=Math.abs(t.mesh.position.x-player.position.x),dz=Math.abs(t.mesh.position.z-player.position.z);if(dx<1.45&&dz<2.25&&!t.hit){t.hit=true;finish();}else if(dx>=1.45&&dx<2.9&&dz<3.6&&!t.hit&&!t.nearPaid&&worldSpeed>45){t.nearPaid=true;runPoints+=10+Math.floor(worldSpeed/25);document.querySelector("#garageMsg").textContent="Near miss! +"+runPoints+" points this run.";}}}
-function resize()function resize(){let r=canvas.getBoundingClientRect();camera.aspect=r.width/r.height;camera.fov=r.height<500?64:58;camera.updateProjectionMatrix();renderer.setSize(r.width,r.height,false);}new ResizeObserver(resize).observe(canvas);resize();
+function resize(){let r=canvas.getBoundingClientRect();camera.aspect=r.width/r.height;camera.fov=r.height<500?64:58;camera.updateProjectionMatrix();renderer.setSize(r.width,r.height,false);}new ResizeObserver(resize).observe(canvas);resize();
 function reset(){steer=0;throttle=0;reverse=false;braking=false;distance=0;worldSpeed=0;heading=0;document.querySelector('#score').textContent='0';if(player){if(player.userData.shadow)scene.remove(player.userData.shadow);scene.remove(player);}player=makeBike(selected);buildTraffic();}
 function render(){renderer.render(scene,camera);}
 function finish(){running=false;garage.points+=runPoints;saveGarage();renderGarage();best=Math.max(best,Math.floor(distance));localStorage.setItem('desiRide3DBest',best);document.querySelector('#best').textContent=best;document.querySelector('#heading').textContent='Ride over';document.querySelector('#message').textContent='You covered '+Math.floor(distance)+' metres. Near-miss points earned: '+runPoints+'. Pick a bike and try another run.';document.querySelector('#start').textContent='RIDE AGAIN';document.querySelector('#overlay').classList.remove('hidden');}
@@ -127,9 +127,30 @@ function upgrade(key){const level=bikeLevel(selected,key),cost=100+level*100;if(
 document.querySelector('#engineUp').onclick=()=>upgrade('engine');document.querySelector('#handlingUp').onclick=()=>upgrade('handling');document.querySelector('#brakeUp').onclick=()=>upgrade('brakes');
 function hold(id,fn){let el=document.querySelector(id);el.onpointerdown=e=>{e.preventDefault();fn(true);el.setPointerCapture(e.pointerId);};['pointerup','pointercancel','lostpointercapture'].forEach(ev=>el.addEventListener(ev,()=>fn(false)));}hold('#left',v=>steer=v?-1:0);hold('#right',v=>steer=v?1:0);hold('#gas',v=>throttle=v?1:0);hold('#brake',v=>{braking=v;reverse=v&&worldSpeed<1;});document.querySelector('#cameraBtn').onclick=()=>{cameraMode=(cameraMode+1)%4;document.querySelector('#cameraBtn').textContent=['◉','◎','▣','◌'][cameraMode];};
 const fullscreenBtn=document.querySelector('#fullscreenBtn');
-function syncFullscreen(){const active=!!document.fullscreenElement||document.body.classList.contains('pseudo-fullscreen');fullscreenBtn.textContent=active?'✕ EXIT':'⛶ FULL';}
-fullscreenBtn.onclick=async()=>{try{if(document.fullscreenElement){await document.exitFullscreen();}else if(document.documentElement.requestFullscreen){await document.documentElement.requestFullscreen({navigationUI:'hide'});try{await screen.orientation.lock('landscape');}catch(_){}}else{document.body.classList.toggle('pseudo-fullscreen');}}catch(_){document.body.classList.toggle('pseudo-fullscreen');}syncFullscreen();resize();};
-document.addEventListener('fullscreenchange',()=>{syncFullscreen();resize();});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!document.fullscreenElement){document.body.classList.remove('pseudo-fullscreen');syncFullscreen();}});
+function isFullscreen(){return !!(document.fullscreenElement||document.webkitFullscreenElement||document.body.classList.contains('pseudo-fullscreen'));}
+function syncFullscreen(){fullscreenBtn.textContent=isFullscreen()?'✕ EXIT':'⛶ FULL';}
+async function enterFullscreen(){
+  const root=document.documentElement;
+  try{
+    if(root.requestFullscreen){await root.requestFullscreen({navigationUI:'hide'});}
+    else if(root.webkitRequestFullscreen){root.webkitRequestFullscreen();}
+    else {document.body.classList.add('pseudo-fullscreen');}
+  }catch(_){document.body.classList.add('pseudo-fullscreen');}
+  if(isFullscreen()&&screen.orientation&&screen.orientation.lock){try{await screen.orientation.lock('landscape');}catch(_){}}
+}
+async function exitFullscreen(){
+  try{
+    if(document.fullscreenElement&&document.exitFullscreen)await document.exitFullscreen();
+    else if(document.webkitFullscreenElement&&document.webkitExitFullscreen)document.webkitExitFullscreen();
+  }catch(_){}
+  document.body.classList.remove('pseudo-fullscreen');
+}
+fullscreenBtn.addEventListener('click',async()=>{
+  if(isFullscreen())await exitFullscreen();else await enterFullscreen();
+  syncFullscreen();requestAnimationFrame(resize);
+});
+document.addEventListener('fullscreenchange',()=>{syncFullscreen();requestAnimationFrame(resize);});
+document.addEventListener('webkitfullscreenchange',()=>{syncFullscreen();requestAnimationFrame(resize);});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.body.classList.contains('pseudo-fullscreen')){document.body.classList.remove('pseudo-fullscreen');syncFullscreen();requestAnimationFrame(resize);}});
 window.addEventListener('keydown',e=>{let k=e.key.toLowerCase();if(k==='arrowleft'||k==='a')steer=-1;if(k==='arrowright'||k==='d')steer=1;if(k==='arrowup'||k==='w')throttle=1;if(k==='arrowdown'||k==='s'||k===' ')braking=true;if(k==='arrowdown'||k==='s')reverse=true;if(k==='c'){cameraMode=(cameraMode+1)%4;document.querySelector('#cameraBtn').textContent=['◉','◎','▣','◌'][cameraMode];}});window.addEventListener('keyup',e=>{let k=e.key.toLowerCase();if(['arrowleft','a','arrowright','d'].includes(k))steer=0;if(['arrowup','w'].includes(k))throttle=0;if(['arrowdown','s',' '].includes(k)){braking=false;reverse=false;}});canvas.addEventListener('pointerdown',e=>{dragging=true;lastPointerX=e.clientX;});window.addEventListener('pointerup',()=>dragging=false);window.addEventListener('pointermove',e=>{if(dragging){lookYaw=THREE.MathUtils.clamp(lookYaw+(e.clientX-lastPointerX)*.006,-1.15,1.15);lastPointerX=e.clientX;}});reset();render();
 </script></body></html>
